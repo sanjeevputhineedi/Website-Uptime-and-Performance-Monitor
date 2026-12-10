@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width,initial-scale=1" name="viewport"/>
+  <title>
+   Website monitoring
+  </title>
+  <link href="/frontend/styles.css?v=4" rel="stylesheet"/>
+ </head>
+ <body>
+  <aside>
+   <h2>
+    Website Monitor
+    <br/>
+    <small>
+     Uptime & performance
+    </small>
+   </h2>
+   <nav id="nav">
+   </nav>
+  </aside>
+  <main>
+   <header>
+    <div>
+     <small>
+      LIVE WEBSITE MONITORING
+     </small>
+     <h1 id="heading">
+      Website status
+     </h1>
+    </div>
+    <div class="row">
+  
+     <select id="hours">
+      <option value="1">
+       Last hour
+      </option>
+      <option value="24">
+       Last 24 hours
+      </option>
+      <option selected="" value="168">
+       Last 7 days
+      </option>
+      <option value="720">
+       Last 30 days
+      </option>
+     </select>
+     <button onclick="document.body.classList.toggle('dark')">
+      Light / dark
+     </button>
+    </div>
+   </header>
+   <div id="banner">
+   </div>
+   <section id="website-form" class="panel website-form" hidden>
+    <h2 id="form-title">Add website</h2>
+    <p>Enter the website name and public URL to start monitoring.</p>
+    <form id="site-form">
+     <div class="form-fields">
+      <label>Website name <input id="site-name" required maxlength="100" placeholder="e.g. Google"></label>
+      <label>Website URL <input id="site-url" type="url" required maxlength="2000" placeholder="https://www.google.com"></label>
+     </div>
+     <p id="form-message" role="status" aria-live="polite"></p>
+     <div class="form-actions"><button type="button" onclick="closeWebsiteForm()">Cancel</button><button class="primary" id="save-site" type="submit">Add website</button></div>
+    </form>
+   </section>
+   <div id="feedback" role="status" aria-live="polite"></div>
+   <section id="delete-panel" class="panel" hidden><h2>Remove website?</h2><p>Remove <strong id="delete-name"></strong> and its saved history?</p><button onclick="cancelDelete()">Cancel</button> <button id="delete-confirm" class="danger">Delete website</button></section>
+   <div id="content">
+    Loading…
+   </div>
+   <p>
+    Availability is observed from this computer, not globally. Times displayed in IST. Missing and restricted checks are not counted as uptime.
+   </p>
+  </main>
+  <script src="/frontend/app.js?v=4">
+  </script>
+ </body>
+</html>
