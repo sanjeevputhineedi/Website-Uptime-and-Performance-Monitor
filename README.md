@@ -6,8 +6,6 @@ Extract the ZIP, open this folder in VS Code, and run:
 
     python app.py
 
-On macOS/Linux, use `python3` if needed. Open http://127.0.0.1:8766 in a browser. On Windows you can also double-click start.bat. Stop with Ctrl+C.
-
 The application automatically creates monitor.sqlite3 beside the source file. Keep the backend running to collect live data. Monitoring starts collecting genuine measurements when the server runs. External websites may restrict requests or be unreachable from your network.
 
 ## Files
@@ -25,4 +23,3 @@ Open Website status, run a check, explore analytics and incidents, compare websi
 ## Testing
 Run `python app.py --test`. These tests do not verify external connectivity or all browser interactions. This is a local educational application, not a hardened public deployment. Seven days of actual monitoring cannot be generated instantly.
 
-Use http://127.0.0.1:8766 (new port to avoid the old server). Extract into a new folder. Stop old servers first. Editing a URL resets that website history.
