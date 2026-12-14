@@ -20,9 +20,9 @@ The application automatically creates monitor.sqlite3 beside the source file. Ke
 - TEST_RESULTS.txt: automated self-test output.
 
 ## Demonstration
-Open Website status, run a check, explore analytics and incidents, compare websites, and export reports. PDF reports use browser print-to-PDF.
+[Open Website status, run a check, explore analytics and incidents, compare websites, and export reports. PDF reports use browser print-to-PDF.](https://website-uptime-and-performance-monitor-zucr.onrender.com/)
 
 ## Testing
 Run `python app.py --test`. These tests do not verify external connectivity or all browser interactions. This is a local educational application, not a hardened public deployment. Seven days of actual monitoring cannot be generated instantly.
 
-Use http://127.0.0.1:8766 (new port to avoid the old server). Extract into a new folder. Stop old servers first. Editing a URL resets that website history.
+https://website-uptime-and-performance-monitor-zucr.onrender.com/
