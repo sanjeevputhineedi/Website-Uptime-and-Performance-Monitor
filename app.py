@@ -1,27 +1,23 @@
-"""Website uptime monitor. Python 3.10+, no external dependencies.
-Run: python app.py; open http://127.0.0.1:8766
-Test: python app.py --test
-SQLite is created automatically. Keep the process running for live monitoring.
-"""
-import csv, io, json, sqlite3, time, threading, statistics, socket, ssl, ipaddress, http.client, sys, math
+import csv, io, json, sqlite3, time, threading, statistics, socket, ssl, ipaddress, http.client, sys, math, os
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urlsplit, urljoin, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from concurrent.futures import ThreadPoolExecutor
-DB = Path(__file__).with_name('monitor.sqlite3')
+DB = Path(os.environ.get('DATA_DIR', str(Path(__file__).parent))) / 'monitor.sqlite3'
 SITES = [('Google', 'www.google.com'), ('Wikipedia', 'www.wikipedia.org'), ('GitHub', 'github.com'), ('Stack Overflow', 'stackoverflow.com'), ('Microsoft', 'www.microsoft.com'), ('Apple', 'www.apple.com'), ('Amazon', 'www.amazon.com'), ('Reddit', 'www.reddit.com'), ('BBC', 'www.bbc.com'), ('NASA', 'www.nasa.gov'), ('Python', 'www.python.org'), ('W3Schools', 'www.w3schools.com'), ('Cloudflare', 'www.cloudflare.com'), ('Mozilla', 'www.mozilla.org'), ('ISRO', 'www.isro.gov.in')]
 LOCK = threading.Lock()
 STOP = threading.Event()
 
-# Open a connection to the SQLite database.
+                                           
 def db():
+    DB.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB, timeout=30)
     c.row_factory = sqlite3.Row
     c.execute('PRAGMA foreign_keys=ON')
     return c
 
-# Create tables and insert default public websites.
+                                                   
 def init():
     with db() as c:
         c.executescript("CREATE TABLE IF NOT EXISTS sites(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,url TEXT NOT NULL,active INTEGER DEFAULT 1,mode TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY,site INTEGER REFERENCES sites(id) ON DELETE CASCADE,t REAL,ms REAL,code INTEGER,status TEXT,error TEXT,final TEXT);\nCREATE INDEX IF NOT EXISTS logs_site_time ON logs(site,t);\nCREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY,site INTEGER REFERENCES sites(id) ON DELETE CASCADE,start REAL,confirmed REAL,end REAL);\nCREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value INTEGER);\nINSERT OR IGNORE INTO settings VALUES('interval',300),('warning',800),('timeout',10),('confirm',2);\nCREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY);")
@@ -33,7 +29,7 @@ def init():
 def settings(c):
     return dict(c.execute('SELECT key,value FROM settings').fetchall())
 
-# Save one check and detect an outage or recovery.
+                                                  
 def record(c, s, t, ms, code, status, error, final):
     c.execute('INSERT INTO logs(site,t,ms,code,status,error,final) VALUES(?,?,?,?,?,?,?)', (s, t, ms, code, status, error, final))
     incident = c.execute('SELECT id FROM incidents WHERE site=? AND end IS NULL', (s,)).fetchone()
@@ -45,14 +41,14 @@ def record(c, s, t, ms, code, status, error, final):
         if len(rows) == n and all((r['status'] == 'Unavailable' for r in rows)):
             c.execute('INSERT INTO incidents(site,start,confirmed) VALUES(?,?,?)', (s, rows[-1]['t'], t))
 
-# Accept only HTTP and HTTPS addresses.
+                                       
 def validate(url):
     p = urlsplit(url)
     if p.scheme not in ('http', 'https') or not p.hostname or p.username or p.password or (p.port not in (None, 80, 443)):
         raise ValueError('Use a public HTTP/HTTPS URL on port 80 or 443')
     return p
 
-# Convert an HTTP response into a readable status.
+                                                  
 def classify(code, ms, warning):
     if 200 <= code < 300:
         return 'Degraded' if ms >= warning else 'Operational'
@@ -62,7 +58,7 @@ def classify(code, ms, warning):
         return 'Unavailable'
     return 'Unknown'
 
-# Measure a real HTTP request. The IP validation protects local network addresses.
+                                                                                  
 def probe(url, config):
     start = time.monotonic()
     final = url
@@ -97,7 +93,7 @@ def probe(url, config):
     except (OSError, http.client.HTTPException) as e:
         return (None, None, 'Unavailable', str(e), final)
 
-# Run checks in a small worker pool to avoid blocking the dashboard.
+                                                                    
 def check(site=None):
     if not LOCK.acquire(False):
         return False
@@ -116,7 +112,7 @@ def check(site=None):
     finally:
         LOCK.release()
 
-# Keep checking websites while the Python server is running.
+                                                            
 def scheduler():
     while not STOP.is_set():
         try:
@@ -125,7 +121,7 @@ def scheduler():
             print('Monitoring error:', e)
         STOP.wait(15)
 
-# Calculate uptime, average latency and health score from saved checks.
+                                                                       
 def metrics(rows):
     good = [r for r in rows if r['status'] in ('Operational', 'Degraded')]
     bad = sum((r['status'] == 'Unavailable' for r in rows))
@@ -137,7 +133,7 @@ def metrics(rows):
     score = round(0.5 * uptime + 0.25 * max(0, 100 - (avg or 2000) / 20) + 0.15 * max(0, 100 - (sd or 0) / 10) + 0.1 * uptime) if eligible >= 5 and vals else None
     return dict(total=len(rows), good=len(good), fail=bad, unknown=len(rows) - eligible, uptime=uptime, avg=avg, median=statistics.median(vals) if vals else None, p95=vals[math.ceil(0.95 * len(vals)) - 1] if vals else None, minimum=min(vals) if vals else None, maximum=max(vals) if vals else None, sd=sd, score=score)
 
-# Prepare the dashboard data for the browser.
+                                             
 def data(mode, hours):
     now = time.time()
     since = now - hours * 3600
@@ -222,8 +218,19 @@ class Handler(BaseHTTPRequestHandler):
             if self.path != '/api/action':
                 self.j({'error': 'Not found'}, 404)
                 return
-            if self.headers.get('Origin') not in (None, 'http://127.0.0.1:8765', 'http://localhost:8765', 'http://127.0.0.1:8766', 'http://localhost:8766'):
-                raise ValueError('Invalid origin')
+            origin = self.headers.get('Origin')
+            host = self.headers.get('Host', '')
+            if origin is not None:
+                parsed_origin = urlsplit(origin)
+                local_origins = {
+                    'http://127.0.0.1:8765',
+                    'http://localhost:8765',
+                    'http://127.0.0.1:8766',
+                    'http://localhost:8766',
+                }
+                same_host = parsed_origin.netloc == host and parsed_origin.scheme in ('http', 'https')
+                if origin not in local_origins and not same_host:
+                    raise ValueError('Invalid origin')
             n = int(self.headers.get('Content-Length', '0'))
             assert 0 < n <= 10000
             j = json.loads(self.rfile.read(n))
@@ -267,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-# Use a temporary database so tests never change your real history.
+                                                                   
 def selftest():
     global DB
     import tempfile
@@ -297,9 +304,10 @@ if __name__ == '__main__':
         selftest()
     else:
         init()
-        server = ThreadingHTTPServer(('127.0.0.1', 8766), Handler)
+        port = int(os.environ.get('PORT', '8766'))
+        server = ThreadingHTTPServer(('0.0.0.0', port), Handler)
         threading.Thread(target=scheduler, daemon=True).start()
-        print('Open http://127.0.0.1:8766 — Ctrl+C to stop')
+        print(f'Server running on 0.0.0.0:{port}')
         try:
             server.serve_forever()
         except KeyboardInterrupt:
